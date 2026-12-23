@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crossbore-cctv-manual"
+version = "0.1.0"
+description = "CCTV Cross Bore Inspection Manual build system"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Tyler Vigario", email = "admin@tylervigario.com"},
+]
+dependencies = []
+
+[tool.setuptools]
+py-modules = []
+
+[project.optional-dependencies]
+dev = [
+    "pre-commit>=3.0.0",
+]
+
+[tool.pyproject-fmt]
+indent = 4

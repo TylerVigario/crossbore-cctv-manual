@@ -1,0 +1,24 @@
+# Build output
+dist/
+
+# Reference manuals (local only, not for distribution)
+reference/
+
+# Downloaded Typst binary
+tools/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+nul
+
+# Claude Code
+.claude/*
+!.claude/settings.json

@@ -1,0 +1,15 @@
+# markdownlint configuration
+# https://github.com/DavidAnson/markdownlint
+
+ignores:
+  - node_modules
+  - reference
+  - _build
+  - dist
+  - .venv
+
+config:
+  default: true
+  MD013: false  # Line length
+  MD033: false  # Allow inline HTML
+  MD041: false  # First line doesn't need to be h1

@@ -1,0 +1,8 @@
+{
+  "tinymist.typstExtraArgs": ["manual/digital.typ"],
+
+  // markdownlint - point to shared config (ignores defined in .markdownlint-cli2.yaml)
+  "markdownlint.config": {
+    "extends": ".markdownlint-cli2.yaml"
+  }
+}

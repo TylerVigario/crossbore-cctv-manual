@@ -1,0 +1,27 @@
+# Pre-commit hooks
+# Install: pip install pre-commit && pre-commit install
+# Run manually: pre-commit run --all-files
+# Requires: npm install -g markdownlint-cli2
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+
+  - repo: local
+    hooks:
+      - id: markdownlint
+        name: markdownlint
+        entry: markdownlint-cli2
+        language: system
+        types: [markdown]
+
+      - id: typst-check
+        name: typst compile check
+        entry: python build.py --check -q
+        language: system
+        files: \.typ$
+        pass_filenames: false

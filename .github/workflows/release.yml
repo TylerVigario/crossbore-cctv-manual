@@ -1,0 +1,186 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (leave empty for auto: YYMMDD or YYMMDD-x)'
+        required: false
+        type: string
+      ref:
+        description: 'Commit SHA or branch (optional, defaults to selected branch)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0  # Need full history for tags
+
+      - name: Calculate version
+        id: version
+        run: |
+          # Use input if provided, otherwise auto-generate
+          # Format: YYMMDD or YYMMDD-X (where X is a-z for same-day releases)
+          if [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            # Get current YYMMDD (Pacific time)
+            CURRENT_DATE=$(TZ='America/Los_Angeles' date +%y%m%d)
+
+            # Find latest tag for today (vYYMMDD or vYYMMDD-X pattern)
+            TODAYS_TAGS=$(git tag -l "v${CURRENT_DATE}" -l "v${CURRENT_DATE}-?" --sort=-v:refname | head -n1)
+
+            if [ -z "$TODAYS_TAGS" ]; then
+              # No releases today, use plain date
+              VERSION="${CURRENT_DATE}"
+            else
+              # Extract suffix if present (e.g., v260118-b -> b)
+              if [[ "$TODAYS_TAGS" =~ -([a-z])$ ]]; then
+                LATEST_SUFFIX="${BASH_REMATCH[1]}"
+                # Increment letter (a->b, b->c, etc.)
+                NEXT_SUFFIX=$(echo "$LATEST_SUFFIX" | tr 'a-y' 'b-z')
+                VERSION="${CURRENT_DATE}-${NEXT_SUFFIX}"
+              else
+                # First tag was plain date, next is -a
+                VERSION="${CURRENT_DATE}-a"
+              fi
+            fi
+          fi
+
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Releasing version: $VERSION"
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Build PDF
+        run: python build.py --clean --version ${{ steps.version.outputs.version }}
+
+      - name: Create tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "v${{ steps.version.outputs.version }}" HEAD
+          git push origin "v${{ steps.version.outputs.version }}"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: "Rev. ${{ steps.version.outputs.version }}"
+          body: |
+            Cross Bore CCTV Operator Manual - Revision ${{ steps.version.outputs.version }}
+
+            Download the PDF files below:
+            - **DIGITAL** version: Includes cover page, for distribution
+            - **PRINT** version: For dual-sided printing (chapters start on odd pages)
+            - **COVER** version: Standalone cover for professional print stock
+            - **PRINTABLES** version: Quick reference sheets for truck use
+          files: |
+            dist/*.pdf
+          draft: false
+          prerelease: false
+
+      - name: Prepare Pages content
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          RELEASE_DATE=$(TZ='America/Los_Angeles' date +"%B %d, %Y")
+          mkdir -p pages
+          cp dist/*.pdf pages/
+
+          # Rename to generic names (latest only)
+          mv "pages/CROSSBORE_CCTV_MANUAL_${VERSION}_DIGITAL.pdf" pages/CROSSBORE_CCTV_MANUAL_DIGITAL.pdf
+          mv "pages/CROSSBORE_CCTV_MANUAL_${VERSION}_PRINT.pdf" pages/CROSSBORE_CCTV_MANUAL_PRINT.pdf
+          mv "pages/CROSSBORE_CCTV_MANUAL_${VERSION}_COVER.pdf" pages/cover.pdf
+          mv "pages/CROSSBORE_CCTV_MANUAL_${VERSION}_PRINTABLES.pdf" pages/printables.pdf
+
+          # Generate simple index.html with latest version only
+          YEAR=$(date +%Y)
+          cat > pages/index.html << HTMLEOF
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Cross Bore CCTV Manual - Downloads</title>
+            <style>
+              body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+              h1 { color: #333; margin-bottom: 5px; }
+              a { color: #0066cc; }
+              .downloads { display: flex; gap: 20px; flex-wrap: wrap; margin: 20px 0; }
+              .download-card { flex: 1; min-width: 200px; }
+              .download-btn { background: #0066cc; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; }
+              .download-btn:hover { background: #0052a3; }
+              .desc { color: #666; font-size: 14px; margin-top: 8px; }
+              .print-note { background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 6px; margin: 20px 0; }
+              .print-note h3 { margin-top: 0; color: #856404; }
+              .print-downloads { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+              .print-btn { background: #666; color: white; padding: 10px 18px; text-decoration: none; border-radius: 6px; display: inline-block; font-size: 14px; }
+              .print-btn:hover { background: #444; }
+              .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; color: #666; font-size: 12px; }
+              .version { color: #666; font-size: 14px; }
+              @media (max-width: 500px) {
+                .downloads { flex-direction: column; }
+                .download-card { min-width: auto; }
+                .print-downloads { flex-direction: column; }
+              }
+            </style>
+          </head>
+          <body>
+            <h1>Cross Bore CCTV Operator Manual</h1>
+            <p>Tyler Vigario</p>
+            <p class="version">Current revision: ${VERSION} — Released ${RELEASE_DATE}</p>
+
+            <div class="downloads">
+              <div class="download-card">
+                <a class="download-btn" href="CROSSBORE_CCTV_MANUAL_DIGITAL.pdf">Download DIGITAL</a>
+                <p class="desc">With cover page — for distribution</p>
+              </div>
+              <div class="download-card">
+                <a class="download-btn" href="CROSSBORE_CCTV_MANUAL_PRINT.pdf">Download PRINT</a>
+                <p class="desc">For dual-sided printing</p>
+              </div>
+            </div>
+
+            <div class="print-note">
+              <h3>Printing Resources</h3>
+              <p>For printed manuals, use the <strong>PRINT</strong> version (chapters start on odd pages for dual-sided printing).</p>
+              <div class="print-downloads">
+                <a class="print-btn" href="cover.pdf">Cover Page</a>
+                <a class="print-btn" href="printables.pdf">Quick Reference Sheets</a>
+              </div>
+            </div>
+
+            <p class="version">Previous versions available in <a href="https://github.com/${{ github.repository }}/releases">GitHub Releases</a>.</p>
+
+            <div class="footer">
+              &copy; ${YEAR} Tyler Vigario. Free documentation under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3</a> or later.<br>
+              Typst source for every PDF on this page: <a href="https://github.com/${{ github.repository }}">the repository</a>.
+            </div>
+          </body>
+          </html>
+          HTMLEOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
