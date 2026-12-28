@@ -20,12 +20,12 @@ Both crawlers turn in place and level themselves automatically. They're built to
 
 #figure(
   photo-needed,
-  caption: [IBAK T76 mainline crawler],
+  caption: [The IBAK T76 crawler],
 )
 
 #figure(
   photo-needed,
-  caption: [IBAK T66 mini crawler],
+  caption: [The IBAK T66 mini crawler],
 )
 
 == T76 with LISY
@@ -156,11 +156,6 @@ Choose the largest wheel that fits comfortably in the pipe. For pipes 16" and la
 == T66 (Mini Crawler)
 
 The T66 is a compact crawler for smaller pipes and tighter access than the Aries crawlers or T76 can handle.
-
-#figure(
-  photo-needed,
-  caption: [IBAK T66 compact crawler],
-)
 
 === Specifications
 

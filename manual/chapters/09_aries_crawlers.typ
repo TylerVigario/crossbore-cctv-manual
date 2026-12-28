@@ -20,12 +20,12 @@ Both systems work best traveling upstream (against the flow) in pre-cleaned sewe
 
 #figure(
   photo-needed,
-  caption: [LETS lateral launcher system],
+  caption: [The Aries LETS crawler and its lateral launcher],
 )
 
 #figure(
   photo-needed,
-  caption: [Pathfinder mainline crawler],
+  caption: [The Aries Pathfinder crawler],
 )
 
 == Control System

@@ -9,12 +9,12 @@ This chapter covers push camera equipment for lateral inspections, including the
 
 #figure(
   photo-needed,
-  caption: [Vivax vCam-6 push camera system],
+  caption: [The Vivax vCam-6: control module, reel and camera],
 )
 
 #figure(
   photo-needed,
-  caption: [Push reel with stainless steel cage],
+  caption: [A push reel in its stainless steel cage],
 )
 
 Push reels are your most versatile inspection tool. You push the camera through the pipe with a flexible cable.

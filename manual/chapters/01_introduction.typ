@@ -41,7 +41,7 @@ This job is repetitive. Manhole after manhole, lateral after lateral. It's easy 
 
 #figure(
   photo-needed,
-  caption: [Cross bore diagram showing gas line intersecting sewer pipe],
+  caption: [A gas line drilled through a sewer pipe, drawn from the side],
 )
 
 == Why CCTV Inspection?
@@ -55,7 +55,7 @@ Camera inspection is the standard method for cross bore detection because:
 
 #figure(
   photo-needed,
-  caption: [CCTV operator at manhole with safety barriers and traffic control],
+  caption: [An operator at an open manhole, with a safety gate and traffic control in place],
 )
 
 == Your Role
