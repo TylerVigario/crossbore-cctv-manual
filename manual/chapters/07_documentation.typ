@@ -223,7 +223,7 @@ Before scanning, verify:
 
 === How to Submit
 
-*Primary method — Web app:* Log in to Pipetree and use the upload form. Select your project, work date, truck, and attach your file. The system handles file naming and storage — just fill in the fields and upload.
+*Primary method — Web app:* Log in to your company's daily submission system and use the upload form. Select your project, work date, truck, and attach your file. The system handles file naming and storage — just fill in the fields and upload.
 
 *Alternate method — Email:* Send your scan to `daily@example.com` with the following subject line format:
 
@@ -237,6 +237,8 @@ If your email is rejected, you'll receive a reply explaining what was wrong. Fix
 
 The system sends a reminder if you haven't submitted by the cutoff time, and a late notice after. Don't wait for the reminder - submit as soon as you finish for the day.
 
+These steps were written for #link("https://github.com/TylerVigario/pipetree")[Pipetree], a free, open-source system. If your company uses another, follow its steps in place of these.
+
 === Troubleshooting
 
 #table(
@@ -245,7 +247,7 @@ The system sends a reminder if you haven't submitted by the cutoff time, and a l
   [No scanner], [Use phone camera - photos are accepted],
   [Email rejected], [Read the rejection reply for the specific error and resend],
   [Email won't send], [Save locally, retry when signal improves, text PM],
-  [Submission not showing in Pipetree], [Check subject line format - initials must match your account],
+  [Submission not showing in the system], [Check subject line format - initials must match your account],
   [Forgot to submit], [Send immediately and text PM about late submission],
 )
 
@@ -270,5 +272,5 @@ Keep videos organized by project on your USB. Label folders clearly (e.g., `PM-9
 
 - #checkbox() Header on every log sheet (project, name, date)
 - #checkbox() Scan log + map (+ JSA if required)
-- #checkbox() Scan uploaded to Pipetree or emailed to `daily@example.com`
+- #checkbox() Scan uploaded to your company's daily submission system or emailed to `daily@example.com`
 - #checkbox() Video files backed up to USB
