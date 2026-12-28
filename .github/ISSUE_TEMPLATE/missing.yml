@@ -1,0 +1,24 @@
+name: Something is missing
+description: A subject, a piece of equipment, a step or a photograph the manual should have.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: missing
+    attributes:
+      label: What is missing
+      description: And where in the manual you looked for it.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When a crew would need it
+    validations:
+      required: true
+  - type: textarea
+    id: offer
+    attributes:
+      label: What you can offer
+      description: >-
+        Notes, a source, or a photograph. If you attach a photograph, say that you took it and
+        that it may be used under the manual's licence, GPL-3.0-or-later.
