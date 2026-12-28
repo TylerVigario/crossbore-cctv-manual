@@ -69,7 +69,7 @@ The primary purpose of this work is to find cross bores. Everything else - scope
 
 #figure(
   photo-needed,
-  caption: [Cross bore example],
+  caption: [A gas line crossing a sewer pipe, as the camera shows it],
 )
 
 *Visual indicators:*
