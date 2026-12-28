@@ -1,6 +1,6 @@
 # Rulesets
 
-These files are the source of truth for the rules on `main`. A ruleset lives only on GitHub,
+These files are the source of truth for the rules on `main` and on tags. A ruleset lives only on GitHub,
 so a rename, a fork or a new copy of the repository loses it without a word. Change the file,
 then apply it:
 
@@ -28,6 +28,16 @@ gh api repos/$R/rules/branches/main                                             
 
 `main` cannot be deleted, rewritten or merged into. It is a ruleset of its own because a
 bypass reaches every rule in the ruleset that lists it, and nobody bypasses these.
+
+## tag.json
+
+A tag, once made, cannot be moved or deleted, whatever its name, and nobody bypasses that. So a
+version never comes to mean different files. The pattern is `**/*` because `*` stops at a slash.
+
+## version-tag.json, with the release App
+
+Only a release may make a `v` tag. That rule needs the App's numeric ID as its one exemption, so
+the file comes with the App, along with the App's bypass in `main.json`.
 
 ## The Actions policy
 

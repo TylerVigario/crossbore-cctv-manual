@@ -55,6 +55,9 @@
             "context": "Rulesets parse, and require every check"
           },
           {
+            "context": "Changelog records every release"
+          },
+          {
             "context": "Validate PR title"
           }
         ]

@@ -1,7 +1,8 @@
 #!/bin/sh
 # check.sh — the checks a change must pass.
 #
-#   sh .github/check.sh <check>…   build, markdown, shell, workflows, invisible, required
+#   sh .github/check.sh <check>…   build, markdown, shell, workflows, invisible, required,
+#                                  changelog
 #   sh .github/check.sh            all of them
 #
 # CI runs each as a job of its own, and the pre-push hook runs them all, so what passes here
@@ -66,10 +67,16 @@ check_required() {
         || fail "the jobs (<) and the checks main.json requires (>) differ"
 }
 
-[ $# -gt 0 ] || set -- build markdown shell workflows invisible required
+# CHANGELOG.md's newest entry is the newest release: nobody wrote one by hand, and no release
+# stopped before main recorded it.
+check_changelog() {
+    sh .github/version-check.sh
+}
+
+[ $# -gt 0 ] || set -- build markdown shell workflows invisible required changelog
 for check in "$@"; do
     case $check in
-        build | markdown | shell | workflows | invisible | required) ;;
+        build | markdown | shell | workflows | invisible | required | changelog) ;;
         *) fail "check: no check named $check" ;;
     esac
     # A subshell, not an if: set -e does not hold inside a condition.
