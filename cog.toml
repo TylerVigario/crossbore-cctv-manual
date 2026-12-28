@@ -1,0 +1,15 @@
+# cocogitto reads the commits and writes the changelog from them, at a release.
+# Tags carry the `v`. No `ignore_merge_commits`: Lint main has to see a merge that reaches main.
+tag_prefix = "v"
+branch_whitelist = ["main"]
+
+[changelog]
+path = "CHANGELOG.md"
+template = "remote"
+remote = "github.com"
+owner = "TylerVigario"
+repository = "crossbore-cctv-manual"
+
+# The commit that records a release is not a change to the manual, so it isn't listed as one.
+[commit_types]
+release = { changelog_title = "", omit_from_changelog = true }
