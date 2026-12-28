@@ -9,6 +9,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The release runs these again before it builds anything.
+  workflow_call:
 
 permissions:
   contents: read
@@ -99,3 +101,15 @@ jobs:
         with:
           persist-credentials: false
       - run: sh .github/check.sh required
+
+  changelog:
+    name: Changelog records every release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Every tag: the newest entry is held against the newest release.
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh .github/check.sh changelog

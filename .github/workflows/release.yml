@@ -1,0 +1,424 @@
+name: Release
+
+# One manual run releases the manual. The commits since the last release decide the version, CI
+# runs again as the gate, the PDFs are built and their origin is signed, the GitHub release is
+# published with them, which creates the tag, and only then does main record it in CHANGELOG.md.
+#
+# THE VERSION. `feat` moves the minor number, `fix` the patch, a breaking change the major from
+# 1.0.0 on, and nothing else moves one. With nothing to release, the run says so and stops. `bump`
+# overrides the size of the step, and only that: the next version is always one step from the last.
+#
+# THE ORDER. Publishing cannot be taken back, so main never says a release exists before it does.
+#   decide   finds a release left half-done, or decides the version and previews its entry.
+#   gate     ci.yml: nothing is released that a merge would refuse.
+#   build    writes the changelog entry and builds the PDFs. It runs every tool, so it holds no
+#            secret and cannot sign. It reports each file's digest, and the tree it built from.
+#   sign     signs those digests: this workflow, at this commit, made these files. It is the one
+#            job that can sign, and it runs nothing from the repository.
+#   publish  checks each file against that signature. It has GitHub construct the commit that
+#            records the release, stops if main has moved, publishes on that commit, and moves
+#            main to it.
+# A dry run stops after the gate and writes nothing.
+#
+# A RELEASE LEFT HALF-DONE IS FINISHED, NEVER GUESSED AT. A run that fails before it publishes
+# leaves nothing behind but, at most, a draft the next run replaces: run again. One that fails after
+# leaves main a commit short, and CI's changelog check then fails on every pull request, so main
+# stays where it can still take that commit. Run again with auto. main moves to the tag's commit
+# only if it is the release's own: signed by GitHub, titled for its version, changing CHANGELOG.md
+# alone, on top of main, and published by the App.
+#
+# THE APP. main takes no direct push, and recording a release writes main. The one exemption is a
+# GitHub App installed on this repository alone. Its key is a secret of the `release` environment,
+# which only main can use, so a workflow changed on another branch cannot read it.
+#
+# SETUP, once, by the owner:
+#   1. A GitHub App with the name in RELEASE_APP below. Repository permissions: Contents, read and
+#      write, and nothing else. Webhook off. Installed on this repository only.
+#   2. A `release` environment that only main can deploy to, with no reviewer, and two secrets in
+#      it: RELEASE_APP_CLIENT_ID (the Iv… Client ID, not the App ID) and RELEASE_APP_PRIVATE_KEY.
+#   3. The App, by its numeric App ID, in bypass_actors in main.json and version-tag.json, and
+#      both applied (.github/rulesets/README.md).
+#   4. Immutable releases on, in the repository's settings.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "The step from the last release: auto lets the commits decide; patch, minor or major overrides them"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+        required: true
+      dry-run:
+        description: "Decide the version, preview the changelog and run the gate; write nothing"
+        type: boolean
+        default: false
+        required: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_APP: crossbore-manual-release
+
+jobs:
+  decide:
+    name: Decide the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.decide.outputs.mode }}
+      version: ${{ steps.decide.outputs.version }}
+      tag: ${{ steps.decide.outputs.tag }}
+      oid: ${{ steps.half.outputs.oid }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Every tag: the version is counted from the newest.
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh .github/tools.sh cog
+
+      - name: Find a release left half-done
+        id: half
+        env:
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          [ "$REF" = refs/heads/main ] || fail "a release is made from main, not $REF"
+          semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          newest=$(git tag --list 'v*' | sed 's/^v//' | { grep -xE "$semver" || true; } | sort -V | tail -n 1)
+          if [ -z "$newest" ] || git merge-base --is-ancestor "v$newest^{commit}" HEAD; then
+            echo "main records every release${newest:+, v$newest the newest}"
+            exit 0
+          fi
+          tag=v$newest
+          oid=$(git rev-parse "refs/tags/$tag^{commit}")
+          not() { fail "$tag is off main, on $oid, and that is not its release's own commit: $*. Nothing was moved"; }
+          git log -1 --format=%ae "$oid" | grep -qxE "[0-9]+\+$RELEASE_APP\[bot\]@users\.noreply\.github\.com" \
+            || not "the App did not author it"
+          [ "$(git log -1 --format='%cn <%ce>' "$oid")" = "GitHub <noreply@github.com>" ] || not "GitHub did not commit it"
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$oid" --jq .commit.verification.verified)" = true ] \
+            || not "GitHub did not sign it"
+          [ "$(git log -1 --format=%B "$oid")" = "release: $tag" ] || not "it is not titled release: $tag alone"
+          [ "$(git rev-list --parents -n 1 "$oid" | wc -w)" = 2 ] || not "it has more than one parent"
+          [ "$(git diff --name-only "$oid^" "$oid")" = CHANGELOG.md ] || not "it changes more than CHANGELOG.md"
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '"\(.draft) \(.author.login)"')" \
+            = "false ${RELEASE_APP}[bot]" ] || not "the App did not publish its release"
+          [ "$(git rev-parse "$oid^")" = "$(git rev-parse HEAD)" ] \
+            || fail "$tag is published on $oid, and main has moved past that commit's parent, so main cannot take it. Nothing was moved"
+          {
+            echo "tag=$tag"
+            echo "oid=$oid"
+          } >> "$GITHUB_OUTPUT"
+
+      # As in CI. A release left half-done fails it, and is finished instead.
+      - name: CHANGELOG.md records the last release
+        if: steps.half.outputs.tag == ''
+        run: sh .github/version-check.sh
+
+      - name: Decide
+        id: decide
+        env:
+          BUMP: ${{ inputs.bump }}
+          HALF: ${{ steps.half.outputs.tag }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          case "$BUMP" in
+            auto | patch | minor | major) ;;
+            *) fail "bump is auto, patch, minor or major" ;;
+          esac
+          say() { echo "$*" | tee -a "$GITHUB_STEP_SUMMARY"; }
+
+          if [ -n "$HALF" ]; then
+            [ "$BUMP" = auto ] || fail "$HALF is published and main does not record it yet: run with auto to finish it first"
+            printf 'mode=finish\nversion=%s\ntag=%s\n' "${HALF#v}" "$HALF" >> "$GITHUB_OUTPUT"
+            say "$HALF is published and main does not record it yet. A run that is not a dry run moves main to it."
+            exit 0
+          fi
+
+          # next: the version cog gives, or nothing. cog exits 0 either way, so it is read from
+          # what cog prints.
+          derive() {
+            out=$(tools/cog bump "--$1" --dry-run 2>&1) || { printf '%s\n' "$out"; fail "cog could not decide the next version"; }
+            next=$(printf '%s\n' "$out" | { grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' || true; } | tail -n 1)
+          }
+          # The commits decide whether there is a release at all, so auto is asked first. At a named
+          # step, cog would make a release of nothing.
+          derive auto
+          if [ -z "$next" ]; then
+            printf '%s\n' "$out"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            say "Nothing since the last release moves the version. No release, whatever the bump."
+            exit 0
+          fi
+          if [ "$BUMP" != auto ]; then
+            commits=$next
+            derive "$BUMP"
+            [ -n "$next" ] || fail "cog gave no version for a $BUMP bump"
+            say "The commits say $commits; the $BUMP override makes it $next."
+          fi
+          ! git rev-parse -q --verify "refs/tags/$next" > /dev/null || fail "$next is released already"
+          printf 'mode=release\nversion=%s\ntag=%s\n' "${next#v}" "$next" >> "$GITHUB_OUTPUT"
+
+      # The changelog leaves out a commit that does not parse, and says nothing. Stopped here
+      # instead.
+      - name: Every commit since the last release follows the convention
+        if: steps.decide.outputs.mode == 'release'
+        run: |
+          set -euo pipefail
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)
+          if [ -n "$last" ]; then tools/cog check "$last..HEAD"; else tools/cog check; fi
+
+      - name: Preview the changelog entry
+        if: steps.decide.outputs.mode == 'release'
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          set -euo pipefail
+          notes=$(sh .github/write-changelog.sh "$TAG")
+          printf '### %s, as it will be recorded\n\n%s\n' "$TAG" "$notes" >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    needs: decide
+    if: needs.decide.outputs.mode == 'release'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build the release
+    needs: [decide, gate]
+    if: needs.decide.outputs.mode == 'release' && !inputs.dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tree: ${{ steps.record.outputs.tree }}
+      sums: ${{ steps.record.outputs.sums }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh .github/tools.sh cog typst
+
+      - name: Write the changelog entry, and build the PDFs from it
+        env:
+          TAG: ${{ needs.decide.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          sh .github/write-changelog.sh "$TAG" > "$RUNNER_TEMP/release/notes.md"
+          sh .github/documents.sh "$RUNNER_TEMP/release/assets"
+
+      - name: A second build gives the same bytes
+        run: |
+          set -euo pipefail
+          sh .github/documents.sh "$RUNNER_TEMP/again"
+          diff -r "$RUNNER_TEMP/release/assets" "$RUNNER_TEMP/again"
+
+      - name: Record what was built
+        id: record
+        run: |
+          set -euo pipefail
+          git add -A
+          [ "$(git diff --cached --name-only)" = CHANGELOG.md ] \
+            || { echo "::error::the build changed more than CHANGELOG.md"; git status --short; exit 1; }
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+          cp CHANGELOG.md "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release/assets"
+          {
+            echo 'sums<<SUMS'
+            sha256sum -- *
+            echo SUMS
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: Sign the release
+    needs: [decide, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: Write down the digests the build reported
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+          VERSION: ${{ needs.decide.outputs.version }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$SUMS" > "$RUNNER_TEMP/subjects"
+          cat "$RUNNER_TEMP/subjects"
+          # The four files a release carries, each once.
+          files=$(printf "CROSSBORE_CCTV_MANUAL_${VERSION}_%s.pdf\n" COVER DIGITAL PRINT PRINTABLES | sort)
+          if [ "$(cut -c67- "$RUNNER_TEMP/subjects" | sort)" != "$files" ] || grep -qvE '^[0-9a-f]{64}  ' "$RUNNER_TEMP/subjects"; then
+            echo "::error::the build did not report the four PDFs a release carries"
+            exit 1
+          fi
+
+      - uses: actions/attest@v4.2.2
+        id: attest
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects
+
+      - name: Name the provenance
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/provenance"
+          cp "$BUNDLE" "$RUNNER_TEMP/provenance/provenance.sigstore.json"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: provenance
+          path: ${{ runner.temp }}/provenance/provenance.sigstore.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the release
+    needs: [decide, build, sign]
+    # Finishing a release skips the gate, the build and the signature: the run that published it
+    # did all three.
+    if: >-
+      !cancelled() && !inputs.dry-run &&
+      ((needs.decide.outputs.mode == 'release' && needs.sign.result == 'success') ||
+       needs.decide.outputs.mode == 'finish')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    steps:
+      - uses: actions/checkout@v7.0.1
+        if: &releasing needs.decide.outputs.mode == 'release'
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8.0.2
+        if: *releasing
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+
+      - uses: actions/download-artifact@v8.0.2
+        if: *releasing
+        with:
+          name: provenance
+          path: ${{ runner.temp }}/provenance
+
+      - name: Check each file against its provenance
+        if: *releasing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Without a terminal gh prints nothing on a pass. Forced, so the log shows it.
+          GH_FORCE_TTY: "true"
+          NO_COLOR: "1"
+        run: |
+          set -euo pipefail
+          for f in "$RUNNER_TEMP"/release/assets/*; do
+            gh attestation verify "$f" --bundle "$RUNNER_TEMP/provenance/provenance.sigstore.json" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref refs/heads/main
+          done
+
+      - name: Mint a token for the release App
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Construct the release commit, without moving main
+        id: commit
+        if: *releasing
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ needs.decide.outputs.tag }}
+          BUILT: ${{ needs.build.outputs.tree }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          # GitHub builds the commit and signs it, because the request names no author. Nothing
+          # points at it yet, so a run that stops here leaves nothing anyone reads.
+          api="repos/$GITHUB_REPOSITORY/git"
+          head=$(git rev-parse HEAD)
+          base=$(gh api "$api/commits/$head" --jq .tree.sha)
+          base64 -w0 "$RUNNER_TEMP/release/CHANGELOG.md" > "$RUNNER_TEMP/contents.b64"
+          blob=$(jq -n --rawfile c "$RUNNER_TEMP/contents.b64" '{content: $c, encoding: "base64"}' \
+            | gh api "$api/blobs" --input - --jq .sha)
+          tree=$(jq -n --arg b "$base" --arg s "$blob" \
+              '{base_tree: $b, tree: [{path: "CHANGELOG.md", mode: "100644", type: "blob", sha: $s}]}' \
+            | gh api "$api/trees" --input - --jq .sha)
+          [ "$tree" = "$BUILT" ] || fail "GitHub's tree $tree is not the one the PDFs were built from, $BUILT"
+          made=$(jq -n --arg m "release: $TAG" --arg t "$tree" --arg p "$head" '{message: $m, tree: $t, parents: [$p]}' \
+            | gh api "$api/commits" --input - --jq '"\(.sha) \(.verification.verified)"')
+          [ "${made#* }" = true ] || fail "GitHub did not sign the release commit ${made% *}"
+          echo "release commit: ${made% *}, on $head"
+          echo "oid=${made% *}" >> "$GITHUB_OUTPUT"
+
+      # The commit's parent is the commit this run built. A merge since then has moved main past
+      # it, so main could no longer take it, and a published release would go unrecorded.
+      - name: Stop if main has moved
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [ "$head" = "$GITHUB_SHA" ] \
+            || { echo "::error::main moved to $head during the run. Nothing was published or moved: run again."; exit 1; }
+
+      - name: Publish
+        if: *releasing
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.decide.outputs.tag }}
+          OID: ${{ steps.commit.outputs.oid }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          # A draft from a run that failed holds no tag yet: replace it.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
+            gh release delete "$TAG" --yes
+          fi
+          # Every file goes up with the draft: once published, the release takes no more, and
+          # publishing is what creates the tag.
+          gh release create "$TAG" --draft --target "$OID" --title "$TAG" --notes-file "$RUNNER_TEMP/release/notes.md" \
+            "$RUNNER_TEMP"/release/assets/* "$RUNNER_TEMP/provenance/provenance.sigstore.json"
+          gh release edit "$TAG" --draft=false
+
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false ] || fail "$TAG is still a draft"
+          named=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          [ "$named" = "$OID" ] || fail "$TAG names $named, not $OID"
+          [ "$(gh release view "$TAG" --json assets --jq '[.assets[].name] | sort | join("\n")')" \
+            = "$(cd "$RUNNER_TEMP" && find release/assets provenance -type f -printf '%f\n' | LC_ALL=C sort)" ] \
+            || fail "$TAG does not carry the four PDFs and their provenance"
+          echo "Published $TAG on $OID." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Move main to the release commit
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ needs.decide.outputs.tag }}
+          OID: ${{ steps.commit.outputs.oid || needs.decide.outputs.oid }}
+        run: |
+          set -euo pipefail
+          # A fast-forward or nothing: main-history.json exempts nobody, the App included.
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$OID" -F force=false > /dev/null \
+            || { echo "::error::$TAG is published and main did not move to $OID. Run again with auto to finish it."; exit 1; }
+          echo "main records $TAG: it is at $OID." >> "$GITHUB_STEP_SUMMARY"

@@ -60,6 +60,7 @@ sh .github/check.sh markdown    # one of them
 | `workflows` | every workflow passes actionlint                                         |
 | `invisible` | no soft hyphens, zero-width characters or direction controls             |
 | `required`  | the rulesets parse, and require every CI job by its name                 |
+| `changelog` | the newest entry in `CHANGELOG.md` is the newest release                 |
 
 CI runs each as a job of its own on every pull request, and all of them must pass to merge.
 It also checks the pull request's title, the lockfile below, and CodeQL's analysis.
@@ -71,6 +72,24 @@ It also checks the pull request's title, the lockfile below, and CodeQL's analys
   pull request squash-merges with its title as the commit. The manual is the product here, so
   new guidance in it is `feat` and a correction to it is `fix`. `docs` is for the files about
   the repository, such as this one.
+
+## Releases
+
+The maintainer runs the **Release** workflow by hand, from the Actions tab. The commits since the
+last release decide the version: `feat` moves the minor number and `fix` the patch. The run builds
+the PDFs, signs where they came from, publishes them, and writes the entry in `CHANGELOG.md`. So
+nobody edits that file. A dry run decides the version, shows the entry and runs the checks, and
+writes nothing.
+
+The version and date on the pages come from that entry, so a release can be built again from its
+tag, byte for byte:
+
+```bash
+sh .github/tools.sh typst
+sh .github/documents.sh rebuilt
+```
+
+It stops when this machine lacks a font the pages name.
 
 ## Workflows
 
