@@ -1,0 +1,53 @@
+name: Commit convention
+
+# Both ends of the convention. "Validate PR title" is a gate: a squash merge makes the title
+# the commit. "Lint main" reads what landed, because whoever merges can still edit the
+# subject. It runs on push, so it can never report on a pull request and must not be required.
+
+on:
+  pull_request:
+    # `edited` runs it again when the title changes.
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/tools.sh cog
+      - name: Verify the title
+        env:
+          # Anyone can write a title, so it reaches the shell as data.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # cog aborts without an identity to print, which a runner does not have.
+          git config --local user.name github-actions
+          git config --local user.email 'github-actions[bot]@users.noreply.github.com'
+          printf '%s\n' "$TITLE" | tools/cog verify --file -
+
+  main:
+    name: Lint main
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh .github/tools.sh cog
+      - name: Check what landed
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: tools/cog check "$BEFORE..$AFTER"

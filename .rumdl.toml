@@ -1,0 +1,9 @@
+# Markdown lint, run by .github/check.sh markdown over every tracked *.md.
+
+[global]
+# MD013 line length: the prose here is not wrapped to one width.
+# MD033 inline HTML: allowed.
+# MD041 first line a heading: not every file here opens with one.
+disable = ["MD013", "MD033", "MD041"]
+# The release writes it, so nobody could fix it by hand.
+exclude = ["CHANGELOG.md"]

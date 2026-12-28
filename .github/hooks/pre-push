@@ -1,0 +1,9 @@
+#!/bin/sh
+# pre-push — run the checks CI runs, before the push. git runs it once
+# `sh .github/setup.sh` has pointed git here, and `git push --no-verify` skips it.
+set -eu
+if ! [ -x tools/rumdl ]; then
+    echo "pre-push: nothing was checked: the tools are not installed (sh .github/setup.sh)" >&2
+    exit 0
+fi
+exec sh .github/check.sh

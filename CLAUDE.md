@@ -71,10 +71,10 @@ Images:
 
 ## Development
 
-Pre-commit hooks (optional):
-
 ```bash
-pip install pre-commit && pre-commit install
+sh .github/setup.sh    # once per clone: the git hooks, and the tools they run
+sh .github/check.sh    # every check CI runs that needs no network
 ```
 
-Runs: trailing whitespace, markdownlint, typst compilation check
+A workflow change also runs `gh actions-lock`, which records its actions in
+`.github/workflows/actions.lock`. A workflow left out of that file never starts.
