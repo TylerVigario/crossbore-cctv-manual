@@ -1,0 +1,45 @@
+name: CodeQL
+
+# Static analysis of the workflows and of build.py. main.json's code_scanning rule holds a
+# pull request on what it finds, so it runs on every one, with no paths filter: a result that
+# never arrives holds the merge.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # The queries change, so unchanged code is read again each week.
+    - cron: '17 8 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

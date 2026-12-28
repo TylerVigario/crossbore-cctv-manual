@@ -1,6 +1,6 @@
 # Cross Bore CCTV Inspection Manual
 
-**Tyler Vigario**
+By Tyler Vigario.
 
 Operator training manual for sewer CCTV cross bore inspection services. Built with Typst.
 

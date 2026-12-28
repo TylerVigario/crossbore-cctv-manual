@@ -5,11 +5,13 @@ Developer guide for the Cross Bore CCTV Manual build system.
 ## Setup
 
 ```bash
-pip install -e .[dev]
-pre-commit install
+sh .github/setup.sh
 ```
 
-Typst is downloaded automatically on first build.
+This points git at the hooks in `.github/hooks` and installs the tools they run into `tools/`,
+which git ignores. The tools are pinned for Linux on x86_64, as CI runs. The shell and workflow
+checks also need `shellcheck`, and the check of the rulesets needs `jq`, from your system. On
+another system, build with `python build.py` and let CI run the rest.
 
 ## Build Commands
 
@@ -86,20 +88,36 @@ To update:
 2. Run `python build.py --download` to force re-download
 3. Verify output document renders correctly
 
-## Linting
-
-Pre-commit hooks validate:
-
-- **Markdown** - `markdownlint-cli2` for project docs (README, CONTRIBUTING, etc.)
-- **Typst** - `typst compile` check for syntax errors
+## Checks
 
 ```bash
-pre-commit run --all-files    # Run all hooks
+sh .github/check.sh             # all of them, as the pre-push hook runs them
+sh .github/check.sh markdown    # one of them
 ```
 
-## CI/CD
+| Check       | Holds                                                                    |
+|-------------|--------------------------------------------------------------------------|
+| `build`     | every document compiles                                                  |
+| `markdown`  | every `*.md` passes [rumdl](https://github.com/rvben/rumdl), by `.rumdl.toml` |
+| `shell`     | every script and hook passes shellcheck                                  |
+| `workflows` | every workflow passes actionlint                                         |
+| `invisible` | no soft hyphens, zero-width characters or direction controls             |
+| `required`  | the rulesets parse, and require every CI job by its name                 |
 
-GitHub Actions workflows:
+CI runs each as a job of its own on every pull request, and all of them must pass to merge.
+It also checks the pull request's title, the lockfile below, and CodeQL's analysis.
 
-- **CI** (`ci.yml`) - Runs on push/PR to main: lints, builds PDF
-- **Release** (`release.yml`) - Manual dispatch: builds versioned PDF, creates tag and GitHub release
+## Pull requests
+
+- **One concern in each.**
+- **The title is a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/).** The
+  pull request squash-merges with its title as the commit. The manual is the product here, so
+  new guidance in it is `feat` and a correction to it is `fix`. `docs` is for the files about
+  the repository, such as this one.
+
+## Workflows
+
+A workflow names each action by its release tag, and `.github/workflows/actions.lock` records
+the commit that tag named. Run [`gh actions-lock`](https://github.com/github/gh-actions-lock) in
+any change that adds or edits a workflow. The repository refuses to start a workflow the file
+does not record.

@@ -1,33 +1,101 @@
 name: CI
 
+# One job per check, each a required context of its own, so a red one names what failed.
+# Each runs .github/check.sh, which the pre-push hook runs too, and the tools it needs come
+# from .github/tools.sh, held to a digest. main.json requires every job here by its name, and
+# "Rulesets parse, and require every check" fails when the two differ.
+
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run before it. A push to main never does: each
+# commit there keeps a result of its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lint-and-build:
+  build:
+    name: Manual builds
     runs-on: ubuntu-latest
+    # A hung step fails here rather than holding the pull request for six hours.
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@v7.0.1
         with:
-          python-version: '3.11'
+          persist-credentials: false
+      - run: sh .github/tools.sh typst
+      - run: sh .github/check.sh build
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+  markdown:
+    name: Markdown lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
         with:
-          node-version: '24'
+          persist-credentials: false
+      - run: sh .github/tools.sh rumdl
+      - run: sh .github/check.sh markdown
 
-      - name: Install markdownlint-cli2
-        run: npm install -g markdownlint-cli2
+  shell:
+    name: Shell scripts lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/check.sh shell
 
-      - name: Lint markdown files
-        run: markdownlint-cli2
+  workflows:
+    name: Workflows lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/tools.sh actionlint
+      - run: sh .github/check.sh workflows
 
-      - name: Build PDF
-        run: python build.py --clean
+  lockfile:
+    name: Lockfile verifies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # The repository starts only what actions.lock records, and a refused run says nothing
+      # of why. This names what is missing. The release it installs is immutable, so the
+      # version alone fixes the bytes.
+      - run: gh extension install github/gh-actions-lock --pin v0.5.1
+      - run: gh actions-lock --verify
+
+  invisible:
+    name: No invisible characters
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/check.sh invisible
+
+  required:
+    name: Rulesets parse, and require every check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh .github/check.sh required

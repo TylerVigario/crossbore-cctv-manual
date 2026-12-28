@@ -1,0 +1,17 @@
+#!/bin/sh
+# commit-msg — hold a commit message to the convention CI holds a pull request's title to.
+# git runs it once `sh .github/setup.sh` has pointed git here, and `git commit --no-verify`
+# skips it.
+set -eu
+if ! [ -x tools/cog ]; then
+    echo "commit-msg: this message went unchecked: cocogitto is not installed (sh .github/setup.sh)" >&2
+    exit 0
+fi
+# The message as git records it, without its comments or a verbose commit's diff.
+if why=$(sed '/^. -\{24\} >8 -\{24\}$/,$d' "$1" | git stripspace --strip-comments \
+        | tools/cog verify --ignore-merge-commits --ignore-fixup-commits --file - 2>&1); then
+    exit 0
+fi
+printf '%s\n' "$why" >&2
+echo "commit-msg: refused, as CI would refuse it as a pull request's title" >&2
+exit 1
