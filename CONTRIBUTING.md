@@ -1,6 +1,26 @@
 # Contributing
 
-Developer guide for the Cross Bore CCTV Manual build system.
+The most useful thing you can send is a correction from the field.
+[Open an issue](https://github.com/TylerVigario/crossbore-cctv-manual/issues/new/choose) and say
+which chapter and what is wrong. The rest of this page is for changing the files yourself.
+
+## What belongs in the manual
+
+- **What a crew does, and why.** Write for a new operator who will read it in a truck: short
+  sentences, one step at a time.
+- **A source for each fact that can be checked**, such as an incident, a regulation or a
+  manufacturer's limit. Put the link in the pull request.
+- **Nothing that belongs to someone else:** no employer's or client's documents, no customer's
+  name or address, and no text copied from an equipment manual.
+
+The [writing guide](manual/README.md) covers headings, callouts and pictures.
+
+## Photographs
+
+The manual needs nearly forty. `manual/images/LICENSE.md` says
+[what may go in](manual/images/LICENSE.md#what-may-go-in) and how to list what is missing. If
+you would rather not open a pull request, attach the photograph to an issue and say that you
+took it and that it may be used under the manual's licence.
 
 ## Setup
 
@@ -13,80 +33,17 @@ which git ignores. The tools are pinned for Linux on x86_64, as CI runs. The she
 checks also need `shellcheck`, and the check of the rulesets needs `jq`, from your system. On
 another system, build with `python build.py` and let CI run the rest.
 
-## Build Commands
+## Build
 
 ```bash
-python build.py                # Build PRINT + DIGITAL + COVER
-python build.py --only print   # Build PRINT + COVER only
-python build.py --only digital # Build DIGITAL only
-python build.py -v 2601-01     # Build specific version
-python build.py --download     # Force re-download Typst
-python build.py -q             # Quiet (errors only)
+python build.py                 # all four PDFs, in dist/
+python build.py --only print    # one of them: print, digital, cover or printables
+python build.py --check         # compile everything and write nothing
+python build.py --version 1.0.0 # print this version on the pages
 ```
 
-## Project Structure
-
-```text
-manual/
-  digital.typ           # Digital version entry point (includes cover)
-  print.typ             # Print version entry point (no cover)
-  cover.typ             # Standalone cover for separate printing
-  lib/
-    template.typ        # Styling and custom functions
-  chapters/*.typ        # Manual chapters
-  images/               # Embedded images
-build.py                # Build script
-dist/                   # Build output (gitignored)
-```
-
-## Build Pipeline
-
-1. **Typst compilation** - Compiles each entry point to PDF with:
-   - `--input version=XXXX-XX` for version string
-2. **Output variants**:
-   - **DIGITAL** (`digital.typ`) - Cover page included, styled links, for on-screen viewing
-   - **PRINT** (`print.typ`) - No cover, chapters start on odd pages for dual-side printing
-   - **COVER** (`cover.typ`) - Standalone cover page for separate print stock
-
-## Versioning
-
-| Type    | Format        | Example       | When              |
-|---------|---------------|---------------|-------------------|
-| Release | `YYMM-##`     | `2601-09`     | `-v 2601-09` flag |
-| Dev     | `YYMM-##-DEV` | `2601-09-DEV` | No -v flag        |
-
-Versions derived from git tags. For distribution, use official releases.
-
-## Typst Template
-
-`manual/lib/template.typ` provides:
-
-- **Page setup** - Headers, footers, margins, watermark
-- **Heading styles** - H1 (blue), H2 (blue), H3 (dark gray)
-- **Custom functions**:
-  - `#checkbox[]` - Empty checkbox for checklists
-  - `#photo[description]` - Photo placeholder
-  - `#policy[description]` - Policy placeholder
-- **Print/Digital modes** - Conditional formatting via `print-mode` parameter
-
-## Typst Conventions
-
-- Headings: `=` for H1, `==` for H2, `===` for H3 (auto-numbered)
-- Bold: `*text*`
-- Lists: `-` for bullets, `+` for numbered
-- Links: `#link("url")[text]` or `https://...` (auto-linked)
-
-## Typst
-
-Typst is downloaded automatically to `tools/typst/` on first build.
-
-**Pinned version:** `TYPST_VERSION` in `build.py` (currently 0.14.2)
-
-To update:
-
-1. Change `TYPST_VERSION` in `build.py`
-2. Run `python build.py --download` to force re-download
-3. Verify output document renders correctly
+`build.py` downloads the Typst it names in `TYPST_VERSION`. To move to another, change it there
+and change the digest in `.github/tools.sh`, then look at the pages.
 
 ## Checks
 

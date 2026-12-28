@@ -1,0 +1,36 @@
+name: Something in the manual is wrong
+description: Advice that is unsafe, out of date, or not how the job is done.
+labels: [bug]
+body:
+  - type: checkboxes
+    id: danger
+    attributes:
+      label: Could someone get hurt by following it?
+      options:
+        - label: Yes. Please put "UNSAFE" at the start of the title as well.
+  - type: input
+    id: where
+    attributes:
+      label: Where it is
+      description: The section number, or the first few words of the paragraph.
+      placeholder: 11.9.3, The 6-Inch Rule
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong, and what it should say
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How you know
+      description: A regulation, a manufacturer's page, or your own experience on the job.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is printed on the cover and at the top of each page.

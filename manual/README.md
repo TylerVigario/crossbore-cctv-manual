@@ -1,130 +1,77 @@
-# Manual Content Guide
+# Writing guide
 
-This folder contains all editable content for the Cross Bore CCTV Operator Manual.
+How to change what the manual says. The checks and pull requests are in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Entry Points
+## Where things are
 
-| File           | Output           | Description                                      |
-|----------------|------------------|--------------------------------------------------|
-| `digital.typ`  | `_DIGITAL.pdf`   | Includes cover, styled links, for on-screen use  |
-| `print.typ`    | `_PRINT.pdf`     | No cover, chapters on odd pages for dual-side    |
-| `cover.typ`    | `_COVER.pdf`     | Standalone cover for separate print stock        |
+| Path                    | Holds                                                        |
+|-------------------------|--------------------------------------------------------------|
+| `chapters/01_…` to `15_…` | the chapters, one file each                                |
+| `chapters/printables.typ` | the quick-reference sheets                                 |
+| `digital.typ`, `print.typ`, `cover.typ`, `printables.typ` | the four documents, one PDF each |
+| `lib/templates/styles.typ` | the look: page, headings, tables                          |
+| `lib/functions.typ`     | the callouts, the checkbox and the photo placeholder         |
+| `lib/variables.typ`     | the image folder, the `PHOTO NEEDED` box and the cover's slots |
+| `images/`               | the pictures, and [where each came from](images/LICENSE.md)  |
 
-## Templates
+To add a chapter, create `chapters/NN_name.typ` and add its `#include` line to both
+`digital.typ` and `print.typ`.
 
-Templates live in `lib/templates/`:
-
-| File           | Description                                      |
-|----------------|--------------------------------------------------|
-| `styles.typ`   | Default template - industry SOP style            |
-| `original.typ` | Original template - clean, modern styling        |
-
-To switch templates, change the import in `digital.typ` and `print.typ`.
-
-## Chapters
-
-Chapters are numbered Typst files in `chapters/` that get combined into the final document.
-
-### Foundation (1-2)
-
-- `01_introduction.typ` - Introduction, cross bore basics, roles, expectations
-- `02_safety.typ` - Safety, PPE, gas detection, confined space
-
-### Planning & Site Preparation (3-7)
-
-- `03_job_requests.typ` - Job Requests & Cross Bore Identification
-- `04_vehicle.typ` - Vehicle Operations & Maintenance
-- `05_jobsite_management.typ` - Site assessment, customer interaction, access
-- `06_traffic_control.typ` - Traffic Control (CA MUTCD)
-- `07_documentation.typ` - Daily log, mapping, submission
-
-### Equipment & Procedures (8-13)
-
-- `08_locating.typ` - Locating & Surface Marking (foundation skill)
-- `09_aries_crawlers.typ` - Aries LETS & Pathfinder
-- `10_ibak_crawlers.typ` - IBAK T76/LISY & T66
-- `11_crawler_procedures.typ` - Universal crawler procedures
-- `12_push_equipment.typ` - Push reels, camera heads, vCam-6
-- `13_push_procedures.typ` - Lateral inspection procedures
-
-### Wrap-Up (14-15)
-
-- `14_training_acknowledgment.typ` - Key takeaways, signature page
-- `15_appendices.typ` - Pipe materials, abbreviations, checklists
-
-To add a new chapter:
-
-1. Create `chapters/XX_name.typ`
-2. Add `#include "chapters/XX_name.typ"` to both `digital.typ` and `print.typ`
-
-## Writing Conventions
-
-### Headings
-
-Use `=` for headings. Numbering is automatic.
+## Text
 
 ```typst
-= Chapter Title        // H1 - starts new page
-== Section             // H2
-=== Subsection         // H3
+= Chapter title            // starts a new page; headings number themselves
+== Section
+=== Subsection
+
+*bold* and _italic_
+
+- a bullet
++ a numbered step
+
+#link("https://example.com")[a link]
 ```
 
-### Text Styles
+To point at another part of the manual, label its heading and refer to the label. The number
+and the link follow by themselves:
 
 ```typst
-*bold text*
-_italic text_
+== Gas Detection <gas-detection>
+
+See @gas-detection.
 ```
 
-### Lists
+## Callouts and placeholders
+
+Import the ones a chapter uses at its top, as the chapters already do:
 
 ```typst
-- Bullet item          // Unordered
-- Another item
-
-+ First step           // Ordered (auto-numbered)
-+ Second step
-+ Third step
+#import "../lib/functions.typ": checkbox, photo, tip, warning
 ```
 
-### Checklists
+| Write                     | For                                                             |
+|---------------------------|-----------------------------------------------------------------|
+| `#danger[…]`              | a hazard that will kill or seriously injure                     |
+| `#warning[…]`             | a hazard that could kill or seriously injure                    |
+| `#caution[…]`             | a hazard that could cause a lesser injury                       |
+| `#notice[…]`              | something important that is not a hazard to anyone              |
+| `#tip[…]`                 | advice that makes the work easier                               |
+| `#policy[…]`              | a place for your organisation's own policy                      |
+| `- #checkbox() Check it`  | a line in a checklist                                           |
+| `#photo[What it shows]`   | a picture still to be taken                                     |
+
+`#warning`, `#caution` and `#tip` take a heading of their own:
+`#warning(title: "Protect your lens")[…]`.
+
+## Pictures
+
+Put the file in `images/` and add a line to [`images/LICENSE.md`](images/LICENSE.md) saying who
+took it. Then place it with its caption:
 
 ```typst
-#checkbox() Item to check off
-#checkbox() Another item
+#figure(
+  image("/manual/images/edge-roller.jpg", width: 4in),
+  caption: [Edge roller protecting the cable at a manhole lip],
+)
 ```
-
-### Placeholders
-
-Use these for content to be added later:
-
-```typst
-#photo[Description of image needed]
-#policy[Reference to company policy]
-```
-
-### Links
-
-```typst
-#link("https://example.com")[Link text]
-```
-
-Or paste a URL directly - it becomes clickable automatically.
-
-### Callout Boxes
-
-Use blockquotes for important notes:
-
-```typst
-> *Note:* Important information goes here.
-```
-
-## Images
-
-Place images in `images/` and reference them:
-
-```typst
-#image("images/filename.png", width: 50%)
-```
-
-Adjust width as needed (`80%`, `4in`, `100%`).
